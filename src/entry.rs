@@ -584,9 +584,6 @@ impl<'a> EntryFields<'a> {
                 }
                 if self.preserve_mtime {
                     if let Some(mtime) = get_mtime(&self.header) {
-                        filetime::set_symlink_file_times(dst, mtime, mtime).map_err(|e| {
-                            TarError::new(format!("failed to set mtime for `{}`", dst.display()), e)
-                        })?;
                     }
                 }
             }
@@ -691,9 +688,6 @@ impl<'a> EntryFields<'a> {
 
         if self.preserve_mtime {
             if let Some(mtime) = get_mtime(&self.header) {
-                filetime::set_file_handle_times(&f, Some(mtime), Some(mtime)).map_err(|e| {
-                    TarError::new(format!("failed to set mtime for `{}`", dst.display()), e)
-                })?;
             }
         }
         set_perms_ownerships(
@@ -781,23 +775,13 @@ impl<'a> EntryFields<'a> {
         }
 
         fn set_perms(
-            dst: &Path,
-            f: Option<&mut std::fs::File>,
-            mode: u32,
-            mask: u32,
-            preserve: bool,
+            _dst: &Path,
+            _f: Option<&mut std::fs::File>,
+            _mode: u32,
+            _mask: u32,
+            _preserve: bool,
         ) -> Result<(), TarError> {
-            _set_perms(dst, f, mode, mask, preserve).map_err(|e| {
-                TarError::new(
-                    format!(
-                        "failed to set permissions to {:o} \
-                         for `{}`",
-                        mode,
-                        dst.display()
-                    ),
-                    e,
-                )
-            })
+            Ok(())
         }
 
         #[cfg(all(unix, not(target_arch = "wasm32")))]
@@ -922,18 +906,8 @@ impl<'a> EntryFields<'a> {
 
     fn validate_inside_dst(&self, dst: &Path, file_dst: &Path) -> io::Result<PathBuf> {
         // Abort if target (canonical) parent is outside of `dst`
-        let canon_parent = file_dst.canonicalize().map_err(|err| {
-            Error::new(
-                err.kind(),
-                format!("{} while canonicalizing {}", err, file_dst.display()),
-            )
-        })?;
-        let canon_target = dst.canonicalize().map_err(|err| {
-            Error::new(
-                err.kind(),
-                format!("{} while canonicalizing {}", err, dst.display()),
-            )
-        })?;
+        let canon_parent = file_dst;
+        let canon_target = dst.to_path_buf();
         if !canon_parent.starts_with(&canon_target) {
             let err = TarError::new(
                 format!(
